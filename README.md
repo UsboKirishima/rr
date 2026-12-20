@@ -2,9 +2,10 @@
 
 # rr
 
-**A terminal EPUB reader that reads the book, not the archive.**
+**A terminal EPUB/PDF reader that reads the book, not the archive.**
 
-`rr` is a distraction-free reader for EPUB, written in C99.
+`rr` is a distraction-free reader for EPUB and PDF. The reader core is C99;
+PDF text extraction is isolated in a small C++ bridge to Poppler.
 It has no runtime, no plugin system, and no opinion about your terminal
 font.
 
@@ -41,6 +42,16 @@ program is about.
 Selector matching is deliberately conservative: anything more ambiguous than a
 single tag, class, or id is left alone rather than guessed at. A missed heading
 is a small gap. A false bold match on body text is wrong on every page.
+
+## PDF support
+
+PDFs use the same reader, state, search, and table-of-contents machinery as
+EPUBs. Each physical page becomes a chapter, its text is reflowed for the
+terminal using Poppler's word positions, and the PDF's bookmarks become the
+table of contents. Bookmarks whose destination title also appears as a page
+heading jump straight to that heading; the rest still appear in the contents.
+
+Scanned PDFs without an embedded text layer cannot be read.
 
 ## Reading
 
@@ -97,14 +108,15 @@ Il danno                                               Capitolo 3
 
 ## Install
 
-Needs a C99 compiler and three libraries: `libzip`, `libxml2`, `ncursesw`.
+Needs a C99 compiler, a C++17 compiler for the PDF bridge, and four
+libraries: `libzip`, `libxml2`, `ncursesw`, `poppler-cpp`.
 
 ```sh
 # Arch
-sudo pacman -S libzip libxml2 ncurses
+sudo pacman -S libzip libxml2 ncurses poppler
 
 # Debian / Ubuntu
-sudo apt install libzip-dev libxml2-dev libncursesw5-dev
+sudo apt install libzip-dev libxml2-dev libncursesw5-dev libpoppler-cpp-dev
 ```
 
 ```sh
@@ -117,9 +129,10 @@ sudo make install      # optional, /usr/local/bin
 ## Use
 
 ```sh
-rr book.epub              # read
+rr book.epub              # read an EPUB
+rr book.pdf               # read a PDF
 rr book.epub -p 42        # open at a page
-rr book.epub -c 3         # open at a chapter
+rr book.pdf -c 3          # open at PDF page 3
 rr --info book.epub       # metadata and contents, no TUI
 ```
 

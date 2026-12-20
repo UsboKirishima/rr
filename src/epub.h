@@ -40,6 +40,10 @@
 /* ==========================================================================
  * Data structures
  *
+ * The same in-memory book representation now also carries PDFs extracted by
+ * the PDF backend. EPUBs remain the primary format, hence the historical
+ * names; `format` tells generic code which renderer produced the chapters.
+ *
  * An EPUB publication is an Open Container Format (OCF) ZIP archive containing:
  *
  * 1. META-INF/container.xml:
@@ -59,6 +63,12 @@
  *    Navigation Document (<nav epub:type="toc">) providing hierarchical
  *    section titles and anchor links.
  * ========================================================================== */
+
+/* Publication format backing an in-memory book. */
+typedef enum {
+    BOOK_EPUB,
+    BOOK_PDF
+} BookFormat;
 
 /* Represents a single file or resource catalogued in the OPF <manifest>.
  *
@@ -106,8 +116,9 @@ typedef struct {
  * time the terminal is resized or a typography setting is toggled, so the
  * parsed documents and the compiled stylesheets are computed once and reused.
  * That is what keeps a resize instantaneous on a full-length novel. */
-typedef struct {
-    char *filepath;          /* Path to the .epub file on disk */
+typedef struct EpubBook {
+    BookFormat format;       /* Source format (EPUB or PDF) */
+    char *filepath;          /* Path to the book file on disk */
     char *file_id;           /* Persistent fingerprint for state tracking */
     char *title;             /* Publication title */
     char *author;            /* Primary author or creator */

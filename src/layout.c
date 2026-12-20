@@ -35,6 +35,7 @@
 #define _DEFAULT_SOURCE
 #endif
 
+#include "book.h"
 #include "layout.h"
 #include "util.h"
 
@@ -707,17 +708,17 @@ static void paginate_chapter(ChapterLayout *cl, int page_height) {
  * High-level layout construction and lookup
  * ========================================================================== */
 
-/* Build the complete layout for an opened EPUB book.
+/* Build the complete layout for an opened EPUB or PDF book.
  *
- * Loads each chapter's XHTML from the archive, parses semantic blocks,
- * typesets lines, paginates screens, and constructs the global page lookup tables. */
+ * Loads each chapter's source text, parses semantic blocks, typesets lines,
+ * paginates screens, and constructs the global page lookup tables. */
 BookLayout *layout_build(EpubBook *book, int col_width, int page_height,
                          bool full_justify, int paragraph_style) {
     if (!book) return NULL;
 
     /* Ensure the reading cache is warm. Typesetting then reuses the parsed
      * documents rather than reading and parsing the book again. */
-    epub_load_documents(book);
+    book_load_documents(book);
 
     BookLayout *bl = (BookLayout *)xcalloc(1, sizeof(BookLayout));
     bl->book = book;
@@ -740,7 +741,7 @@ BookLayout *layout_build(EpubBook *book, int col_width, int page_height,
          * result. This layout rebuild runs on every resize and every
          * typography toggle, so re-reading and re-parsing the whole novel here
          * would make those interactions visibly slow. */
-        const ChapterDocument *doc = epub_get_document(book, c);
+        const ChapterDocument *doc = book_get_document(book, c);
         cl->doc = (ChapterDocument *)doc;
 
         cl->chapter_title = resolve_chapter_title(book, cl->doc, c);

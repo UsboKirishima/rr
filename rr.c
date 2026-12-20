@@ -35,7 +35,7 @@
 #define _DEFAULT_SOURCE
 #endif
 
-#include "src/epub.h"
+#include "src/book.h"
 #include "src/html.h"
 #include "src/layout.h"
 #include "src/state.h"
@@ -55,12 +55,12 @@
 
 /* Display usage information and available keybindings. */
 static void print_usage(const char *prog_name) {
-    printf("rr - Lightweight aesthetic terminal EPUB reader (v%s)\n\n", RR_VERSION);
+    printf("rr - Lightweight aesthetic terminal EPUB/PDF reader (v%s)\n\n", RR_VERSION);
     printf("Usage:\n");
-    printf("  %s <book.epub>              Open and read an EPUB book\n", prog_name);
-    printf("  %s <book.epub> -p <page>    Open directly at a specific page\n", prog_name);
-    printf("  %s <book.epub> -c <chap>    Open directly at a specific chapter\n", prog_name);
-    printf("  %s --info <book.epub>       Print book metadata and Table of Contents\n", prog_name);
+    printf("  %s <book>                   Open and read an EPUB or PDF book\n", prog_name);
+    printf("  %s <book> -p <page>         Open directly at a specific page\n", prog_name);
+    printf("  %s <book> -c <chap>         Open directly at a specific chapter\n", prog_name);
+    printf("  %s --info <book>            Print book metadata and Table of Contents\n", prog_name);
     printf("  %s -h, --help               Show this help message and exit\n", prog_name);
     printf("  %s -v, --version            Show version information\n\n", prog_name);
     printf("Controls:\n");
@@ -136,7 +136,7 @@ static void rebuild_ui_layout(UIState *ui, size_t preferred_page) {
  *
  * Lifecycle:
  *   1. Parse CLI arguments.
- *   2. Open and index EPUB container.
+ *   2. Open and index the EPUB or PDF book.
  *   3. If '--info', display metadata and exit.
  *   4. Load persistent reading state and bookmarks from disk.
  *   5. Initialize curses terminal interface.
@@ -147,12 +147,12 @@ static void rebuild_ui_layout(UIState *ui, size_t preferred_page) {
 
 int main(int argc, char **argv) {
     if (argc < 2) {
-        fprintf(stderr, "ERROR: Please include the EPUB file\n");
+        fprintf(stderr, "ERROR: Please include the EPUB or PDF file\n");
         fprintf(stderr, "Run '%s --help' for usage.\n", argv[0]);
         return EXIT_FAILURE;
     }
 
-    const char *epub_path = NULL;
+    const char *book_path = NULL;
     size_t start_page = 0;
     int start_chapter = -1;
     bool info_only = false;
@@ -176,40 +176,39 @@ int main(int argc, char **argv) {
                 start_chapter = atoi(argv[++i]);
             }
         } else if (argv[i][0] != '-') {
-            epub_path = argv[i];
+            book_path = argv[i];
         }
     }
 
-    if (!epub_path) {
-        fprintf(stderr, "ERROR: Please include the EPUB file\n");
+    if (!book_path) {
+        fprintf(stderr, "ERROR: Please include the EPUB or PDF file\n");
         return EXIT_FAILURE;
     }
 
-    /* Open EPUB publication */
+    /* Open an EPUB or PDF publication through the shared facade */
     char *err_msg = NULL;
-    EpubBook *book = epub_open(epub_path, &err_msg);
+    Book *book = book_open(book_path, &err_msg);
     if (!book) {
-        fprintf(stderr, "ERROR: %s\n", err_msg ? err_msg : "Invalid or unsupported EPUB file.");
+        fprintf(stderr, "ERROR: %s\n", err_msg ? err_msg : "Invalid or unsupported book file.");
         free(err_msg);
         return EXIT_FAILURE;
     }
 
-    /* Parse the whole book before anything else touches it.
-     *
-     * This compiles the book's stylesheets, reads every chapter out of the
-     * archive once, recovers headings the stylesheets describe rather than the
-     * markup, strips printed page numbers and running heads, and - when the
-     * book's own navigation is too sparse to be usable - builds a table of
-     * contents from the headings it found. Doing it here means `--info`
-     * reports the same navigation the reader will actually navigate by, and
-     * the interactive session starts with a warm cache so that the first
-     * render and every subsequent resize are cheap. */
-    epub_load_documents(book);
+    /* Warm the reading cache before anything else touches it. For EPUBs this
+     * compiles the book's stylesheets, reads every chapter out of the archive
+     * once, recovers headings the stylesheets describe rather than the markup,
+     * strips printed page numbers and running heads, and - when the book's own
+     * navigation is too sparse to be usable - builds a table of contents from
+     * the headings it found. PDF pages are already extracted by `book_open`.
+     * Doing it here means `--info` reports the same navigation the reader will
+     * actually navigate by, and the first render plus every subsequent resize
+     * reuse the parsed chapters. */
+    book_load_documents(book);
 
     /* Non-interactive info mode */
     if (info_only) {
-        epub_print_info(book);
-        epub_close(book);
+        book_print_info(book);
+        book_close(book);
         return EXIT_SUCCESS;
     }
 
@@ -220,7 +219,7 @@ int main(int argc, char **argv) {
     if (!ui_init()) {
         fprintf(stderr, "ERROR: Failed to initialize terminal interface.\n");
         state_free(state);
-        epub_close(book);
+        book_close(book);
         return EXIT_FAILURE;
     }
 
@@ -502,7 +501,7 @@ int main(int argc, char **argv) {
     ui_search_clear(&ui);
     state_free(ui.state);
     layout_free(ui.layout);
-    epub_close(book);
+    book_close(book);
 
     return EXIT_SUCCESS;
 }

@@ -915,6 +915,7 @@ EpubBook *epub_open(const char *filepath, char **out_error) {
     }
 
     EpubBook *book = (EpubBook *)xcalloc(1, sizeof(EpubBook));
+    book->format = BOOK_EPUB;
     book->filepath = xstrdup(filepath);
     book->file_id = get_file_identifier(filepath);
     book->za = za;
